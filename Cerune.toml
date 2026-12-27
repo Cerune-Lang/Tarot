@@ -1,0 +1,19 @@
+schema = 1
+
+[project]
+name = "tarot"
+
+[sources]
+roots = ["src"]
+
+[targets.deck]
+kind = "application"
+entry = "src/main.ceru"
+
+[targets.fortune]
+kind = "application"
+entry = "src/fortune.ceru"
+
+[targets.draw]
+kind = "library"
+entry = "src/tarot.ceru"

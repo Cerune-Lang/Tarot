@@ -14,13 +14,13 @@ foreach ($tool in @('cargo', 'wat2wasm')) {
 
 $repo = (Resolve-Path -LiteralPath $CeruneRepo -ErrorAction Stop).ProviderPath
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-$source = Join-Path $project 'src\tarot.ceru'
+$manifest = Join-Path $repo 'Cargo.toml'
 $out = Join-Path $project 'public\wasm'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
-Push-Location $repo
+Push-Location $project
 try {
-    & cargo run --locked --example wat_library -- $source $out draw_index is_reversed rank_fragment
+    & cargo run --locked --manifest-path $manifest --example wat_library -- src/tarot.ceru $out draw_index is_reversed rank_fragment
     if ($LASTEXITCODE -ne 0) {
         throw "Cerune WAT build failed (exit code $LASTEXITCODE)."
     }

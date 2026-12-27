@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseDeck} from '../public/js/deck.mjs';
+import {createLibrary} from '../public/wasm/library.mjs';
 const snapshot = readFileSync(new URL('../public/data/cards.txt', import.meta.url), 'utf8');
 const deck = parseDeck(snapshot);
 test('78 cards / 156 orientations / 12 pieces of advice', () => {
@@ -51,4 +52,21 @@ test('Wasm library is a separate module without a main entry point', () => {
     assert.match(source, new RegExp(`pub fn ${name}\\(`));
   }
   assert.doesNotMatch(source, /\bfn main\(/);
+});
+test('the Web source record points to the published Cerune module', () => {
+  const record = JSON.parse(readFileSync(new URL('../public/wasm/sources.json', import.meta.url), 'utf8'));
+  assert.deepEqual(record.files.map(file => file.name), ['src/tarot.ceru']);
+  const source = readFileSync(new URL('../src/tarot.ceru', import.meta.url), 'utf8');
+  assert.equal(record.files[0].text, source);
+});
+test('bundled Wasm draws cards, checks orientation and scores advice for fixed inputs', async () => {
+  const bytes = readFileSync(new URL('../public/wasm/library.wasm', import.meta.url));
+  const {functions} = await createLibrary(bytes);
+  assert.equal(functions.draw_index(1337, 78), 11);
+  assert.equal(functions.draw_index(1337, 77), 28);
+  assert.equal(functions.is_reversed(1337), 1);
+  assert.equal(functions.is_reversed(1338), 0);
+  assert.equal(functions.rank_fragment(2, 1, 1), 26);
+  assert.equal(functions.rank_fragment(2, 0, 1), 22);
+  assert.equal(functions.rank_fragment(2, 1, 0), 24);
 });
