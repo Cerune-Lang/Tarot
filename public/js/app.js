@@ -1,4 +1,5 @@
 import {parseDeck} from './deck.mjs';
+import {chooseCards, fallback} from './draw.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const TOPICS = {
@@ -19,12 +20,6 @@ function rand31() {
   return values[0] & 0x7fffffff;
 }
 
-// Fallback only for local previews without a compiled Cerune library.
-const fallback = {
-  draw_index: (seed, remaining) => seed % remaining,
-  is_reversed: (seed) => seed % 2,
-  rank_fragment: (hits, theme, position) => hits * 10 + theme * 4 + position * 2
-};
 let engine = fallback;
 
 async function loadCerune() {
@@ -59,18 +54,6 @@ function getAdvice(selectedTopic, question, positionIndex) {
   return best.text;
 }
 
-function chooseCards(amount) {
-  const pool = [...cards];
-  const chosen = [];
-  for (let i = 0; i < amount; i++) {
-    const idx = engine.draw_index(rand31(), pool.length);
-    const card = pool.splice(idx, 1)[0];
-    const reversed = engine.is_reversed(rand31()) === 1;
-    chosen.push({card, reversed});
-  }
-  return chosen;
-}
-
 function el(tag, className = '', text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -88,7 +71,7 @@ function makeCard({card, reversed}, position, question, positionIndex) {
 }
 function showResults() {
   const question = ($('#question').value || '').normalize('NFKC').toLowerCase().trim();
-  const selected = chooseCards(count);
+  const selected = chooseCards(cards, count, engine, rand31);
   const grid = $('#card-grid');
   grid.replaceChildren();
   grid.classList.toggle('single', count === 1);

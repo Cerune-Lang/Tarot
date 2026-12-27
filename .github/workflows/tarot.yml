@@ -22,6 +22,8 @@ jobs:
         run: node scripts/deck.mjs check
       - name: Check card data, source paths and bundled Wasm
         run: npm test
+      - name: Compare Web draws with the Cerune fortune program
+        run: node scripts/check-draw.mjs
       - name: Rebuild with each entry point
         run: |
           bash scripts/build-data.sh
