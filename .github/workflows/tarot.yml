@@ -1,0 +1,30 @@
+name: Tarot
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: Cerune-Lang/setup-cerune@31de89c913963c38a9226f801e4c9b2a9f14b8be
+        with:
+          version: '0.12.0'
+      - name: Check the published deck on four routes
+        run: node scripts/deck.mjs check
+      - name: Check card data, source paths and bundled Wasm
+        run: npm test
+      - name: Rebuild with each entry point
+        run: |
+          bash scripts/build-data.sh
+          git diff --exit-code -- public/data/cards.txt
+          pwsh -NoProfile -File scripts/build-data.ps1
+          git diff --exit-code -- public/data/cards.txt

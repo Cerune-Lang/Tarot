@@ -1,87 +1,66 @@
 # Cerune Tarot
 
-Ceruneで作った、78枚のカードを使うタロット占いアプリです。Web版とWindows版があります。
+78 枚のタロットカードから 1 枚または 3 枚を引き、正位置・逆位置と話題に応じたメッセージを楽しめます。ブラウザ版と Windows 版が Cerune で書いた抽選と採点を共有します。
 
-## セットアップ（Windows/PowerShell）
+## ブラウザで試す
 
-### 必要なもの
+カードと WebAssembly は同梱しています。Python 3 が使える環境で、このリポジトリのルートから次のコマンドを実行し、[手元のページ](http://127.0.0.1:8787) を開きます。終了は Ctrl+C です。
 
-**共通（Web版・Windowsアプリ版）**
-- [Git](https://git-scm.com/)
-- [Rust / Cargo](https://rustup.rs/)
-- [Node.js](https://nodejs.org/)
-- [Python 3](https://www.python.org/)
-- [Cerune](https://github.com/Cerune-Lang/Cerune)
-- [WABT](https://github.com/WebAssembly/wabt)（npmでインストール）
-
-**Windowsアプリ版（追加）**
-- [Visual Studio 2022以降](https://visualstudio.microsoft.com/ja/)（.NET デスクトップ開発）
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [LLVM / Clang](https://releases.llvm.org/)
-- MSVC C++ビルドツール（C++によるデスクトップ開発）
-- Windows SDK
-
-### Ceruneのインストール
-
-最新の`master`をインストールします。
-
-```powershell
-cargo install --git https://github.com/Cerune-Lang/Cerune.git --branch master cerune-lang
-```
-
-WABTはnpmでインストールします（Scoopでも可）。
-
-```powershell
-npm install -g wabt
-```
-
-## Web版のビルドと起動
-
-プロジェクトのルートで実行します。
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-
-.\scripts\check-cerune.ps1
-.\scripts\build-data.ps1
-.\scripts\build-wasm.ps1
-npm test
-
+```sh
 cd public
-py -c "import http.server; http.server.SimpleHTTPRequestHandler.extensions_map.update({'.mjs':'text/javascript','.wasm':'application/wasm'}); http.server.test(port=8787, bind='127.0.0.1')"
+python -c "import http.server; http.server.SimpleHTTPRequestHandler.extensions_map.update({'.mjs':'text/javascript','.wasm':'application/wasm'}); http.server.test(port=8787, bind='127.0.0.1')"
 ```
 
-[http://127.0.0.1:8787](http://127.0.0.1:8787) で確認できます。
+Windows で `python` コマンドが見つからない場合は `py` を使います。以降はリポジトリのルートで作業します。
 
-## Windowsアプリ（WPF）
+## Cerune で試す
 
-Visual StudioのWPF開発環境（.NET 10）とClang / Windows SDKが必要です。
-プロジェクトのルートから実行します。
+[Cerune v0.12.0 の配布キット](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) の `cerune` を PATH に追加します。[Cerune.toml](Cerune.toml) には次の 3 件を登録しています。
+
+| 名前 | 用途 | 入口 |
+| --- | --- | --- |
+| `fortune` | シード、枚数、話題を指定して占う | [fortune.ceru](src/fortune.ceru) |
+| `deck` | カード 78 枚と助言 12 件を Web 版の形式で書き出す | [main.ceru](src/main.ceru) |
+| `draw` | 抽選、正逆の判定、助言の採点に使う関数 | [tarot.ceru](src/tarot.ceru) |
+
+```sh
+cerune project check --manifest Cerune.toml --allow-read .
+cerune project run fortune --manifest Cerune.toml --allow-read . -- 1337 3 general
+```
+
+最後の 3 個の引数は、乱数の初期値（1〜2147483646）、枚数（`1` または `3`）、話題（`general`、`love`、`work`、`relations`）です。
+
+## データを編集して確かめる
+
+Node.js 22 以降を使います。コマンドはリポジトリのルートで実行します。
+
+| コマンド | 確かめること |
+| --- | --- |
+| `npm test` | 同梱データの内容と、実際の Wasm で固定の入力から得られる抽選・採点結果 |
+| `node scripts/deck.mjs check` | HIR・MIR・SSA・VM で `deck` を動かし、全経路の出力と [cards.txt](public/data/cards.txt) が同じか |
+| `node scripts/deck.mjs build` | 4 経路の出力とカードの形式を確認してから `cards.txt` を更新 |
+
+カードの説明を直すときは [cards.ceru](src/cards.ceru) を編集し、`build`、`check`、`npm test` の順で確認します。`deck` の `main` が [export.ceru](src/export.ceru) の関数を呼びます。PowerShell の `scripts/check-cerune.ps1`、`scripts/build-data.ps1` と Bash の `scripts/build-data.sh` でも同じ手順を使えます。
+
+## 抽選関数を変更したら
+
+Web 版では [Cerune の wat_library](https://github.com/Cerune-Lang/Cerune/blob/v0.12.0/experiments/host_calls/library.rs) を使って 3 関数と JavaScript の呼出し口を再生成します。Rust / Cargo、[WABT](https://github.com/WebAssembly/wabt) の `wat2wasm`、Cerune のソースを用意します。
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
+git clone --branch v0.12.0 --depth 1 https://github.com/Cerune-Lang/Cerune.git ../cerune-0.12
+.\scripts\build-wasm.ps1 -CeruneRepo ../cerune-0.12
+npm test
+```
+
+Bash の場合はビルドの行を `CERUNE_REPO=../cerune-0.12 bash scripts/build-wasm.sh` に置き換えます。配布用の [出自記録](public/wasm/sources.json) にはリポジトリからの相対パスと実際のソースが入ります。
+
+## Windows アプリをビルドする
+
+Windows x64 で .NET 10 SDK、Visual Studio の .NET デスクトップ開発と MSVC C++ ビルドツール、Windows SDK、Clang を用意します。
+
+```powershell
 .\scripts\build-native.ps1
-```
-
-`desktop/CeruneTarot.sln` をVisual Studioで開いて実行します。
-GUIはCerune Nativeの `fortune.exe` を起動し、標準出力から結果を受け取ります。
-
-CLIだけでも試せます。
-
-```powershell
 .\desktop\CeruneTarot\native\fortune.exe 1337 3 general
 ```
 
-## 構成
-
-```text
-src/main.ceru     エントリポイント
-src/cards.ceru    カードと解釈文
-src/export.ceru   配信用データの出力
-src/tarot.ceru    Web/Native共通の占いロジック
-src/fortune.ceru  Native占いのエントリポイント
-public/           静的Webサイト
-desktop/          Windows WPFアプリ
-```
-
-Wasmビルドでは、プロジェクト内のビルダーがCargo経由でCeruneのRust APIを取得します。
+その後 [desktop/CeruneTarot.sln](desktop/CeruneTarot.sln) を Visual Studio で開きます。WPF アプリは `fortune.exe` を起動して標準出力から結果を受け取ります。

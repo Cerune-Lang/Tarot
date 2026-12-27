@@ -1,0 +1,3 @@
+public/data/cards.txt text eol=lf
+src/tarot.ceru text eol=lf
+scripts/*.sh text eol=lf
