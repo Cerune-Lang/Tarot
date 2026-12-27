@@ -1,6 +1,8 @@
 # Cerune Tarot
 
-78 枚のタロットカードから 1 枚または 3 枚を引き、正位置・逆位置と話題に応じたメッセージを楽しめます。ブラウザ版と Windows 版が Cerune で書いた抽選と採点を共有します。
+78 枚のタロットカードから 1 枚または 3 枚を引き、正位置・逆位置と話題に応じたメッセージを楽しめます。ブラウザ版と Windows 版は、引いたカードの位置に山札の最後のカードを移してから次の 1 枚を引きます。
+
+ブラウザ版は質問に含まれるキーワードとカードの位置から助言を選びます。通常は Cerune から生成した WebAssembly で抽選と採点を行い、読み込みに失敗したときは JavaScript を使います。Windows 版の `fortune` は、話題とカードを引いた順番で助言を選びます。
 
 ## ブラウザで試す
 
@@ -37,6 +39,7 @@ Node.js 22 以降を使います。コマンドはリポジトリのルートで
 | コマンド | 確かめること |
 | --- | --- |
 | `npm test` | 同梱データの内容と、実際の Wasm で固定の入力から得られる抽選・採点結果 |
+| `node scripts/check-draw.mjs` | 4 経路で動かした `fortune` と同じ乱数列をブラウザ版の抽選に渡し、WebAssembly と JavaScript で引いた 1 枚・3 枚のカード ID と正逆を `fortune` の出力と照合 |
 | `node scripts/deck.mjs check` | HIR・MIR・SSA・VM で `deck` を動かし、全経路の出力と [cards.txt](public/data/cards.txt) が同じか |
 | `node scripts/deck.mjs build` | 4 経路の出力とカードの形式を確認してから `cards.txt` を更新 |
 

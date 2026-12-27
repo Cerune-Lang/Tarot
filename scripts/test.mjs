@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseDeck} from '../public/js/deck.mjs';
+import {chooseCards, fallback} from '../public/js/draw.mjs';
 import {createLibrary} from '../public/wasm/library.mjs';
 const snapshot = readFileSync(new URL('../public/data/cards.txt', import.meta.url), 'utf8');
 const deck = parseDeck(snapshot);
@@ -69,4 +70,15 @@ test('bundled Wasm draws cards, checks orientation and scores advice for fixed i
   assert.equal(functions.rank_fragment(2, 1, 1), 26);
   assert.equal(functions.rank_fragment(2, 0, 1), 22);
   assert.equal(functions.rank_fragment(2, 1, 0), 24);
+});
+test('drawing the last slot and then the same slot twice keeps the deck intact', () => {
+  const cards = Object.freeze([...deck.cards]);
+  const values = [77, 0, 77, 1, 76, 0];
+  const drawn = chooseCards(cards, 3, fallback, () => values.shift());
+  assert.deepEqual(drawn, [
+    {card: cards[77], reversed: false},
+    {card: cards[0], reversed: true},
+    {card: cards[76], reversed: false}
+  ]);
+  assert.equal(values.length, 0);
 });
