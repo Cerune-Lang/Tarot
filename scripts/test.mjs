@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseDeck} from '../public/js/deck.mjs';
-import {chooseCards, fallback} from '../public/js/draw.mjs';
+import {chooseCards, fallback, loadEngine} from '../public/js/draw.mjs';
 import {createLibrary} from '../public/wasm/library.mjs';
 const snapshot = readFileSync(new URL('../public/data/cards.txt', import.meta.url), 'utf8');
 const deck = parseDeck(snapshot);
@@ -70,6 +70,25 @@ test('bundled Wasm draws cards, checks orientation and scores advice for fixed i
   assert.equal(functions.rank_fragment(2, 1, 1), 26);
   assert.equal(functions.rank_fragment(2, 0, 1), 22);
   assert.equal(functions.rank_fragment(2, 1, 0), 24);
+});
+test('the Web draw identifies the actual engine and reports only the failed step', async () => {
+  const bytes = readFileSync(new URL('../public/wasm/library.wasm', import.meta.url));
+  const loaded = await loadEngine(async () => new Response(bytes));
+  assert.equal(loaded.problem, null);
+  assert.notEqual(loaded.functions, fallback);
+  for (const remaining of [-1, 0, 1, 77, 78]) {
+    assert.equal(loaded.functions.draw_index(1337, remaining), fallback.draw_index(1337, remaining));
+  }
+  for (const [request, problem] of [
+    [async () => { throw new Error('private request details'); }, '取得'],
+    [async () => new Response('missing', {status: 404}), '取得'],
+    [async () => new Response('invalid bytes'), '初期化']
+  ]) {
+    const result = await loadEngine(request);
+    assert.equal(result.problem, problem);
+    assert.equal(result.functions, fallback);
+    assert.equal(result.functions.rank_fragment(2, 1, 1), loaded.functions.rank_fragment(2, 1, 1));
+  }
 });
 test('drawing the last slot and then the same slot twice keeps the deck intact', () => {
   const cards = Object.freeze([...deck.cards]);

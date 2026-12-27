@@ -12,7 +12,7 @@
 <body>
   <header class="site-header">
     <a href="./" class="site-name">タロット占い</a>
-    <button type="button" class="text-button" id="open-library">カード一覧</button>
+    <button type="button" class="text-button" id="open-library" disabled>カード一覧</button>
   </header>
 
   <main>
@@ -43,7 +43,7 @@
         </div>
       </div>
 
-      <button type="button" class="primary" id="draw">占う</button>
+      <button type="button" class="primary" id="draw" disabled>占う</button>
     </section>
 
     <section id="result" hidden aria-live="polite" aria-labelledby="result-title">
@@ -64,6 +64,7 @@
       <div id="library-grid" class="library-grid"></div>
       <div id="library-detail" class="library-detail" aria-live="polite"></div>
     </section>
+    <p class="muted" role="status" id="engine-status">カードを準備しています…</p>
   </main>
 
   <footer>この占いはエンターテインメントです。相談内容はブラウザ内で処理されます。</footer>

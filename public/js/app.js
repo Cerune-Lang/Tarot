@@ -1,5 +1,5 @@
 import {parseDeck} from './deck.mjs';
-import {chooseCards, fallback} from './draw.mjs';
+import {chooseCards, loadEngine} from './draw.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const TOPICS = {
@@ -20,22 +20,7 @@ function rand31() {
   return values[0] & 0x7fffffff;
 }
 
-let engine = fallback;
-
-async function loadCerune() {
-  try {
-    const modulePath = new URL('../wasm/library.mjs', import.meta.url);
-    const wasmPath = new URL('../wasm/library.wasm', import.meta.url);
-    const {createLibrary} = await import(modulePath.href);
-    const response = await fetch(wasmPath);
-    if (!response.ok) throw new Error(`Wasm HTTP ${response.status}`);
-    const library = await createLibrary(new Uint8Array(await response.arrayBuffer()));
-    return library.functions;
-  } catch (error) {
-    console.info('Cerune Wasm is not built yet. Local preview uses JS fallback:', error.message);
-    return fallback;
-  }
-}
+let engine;
 
 function getAdvice(selectedTopic, question, positionIndex) {
   const options = advice.filter(item => item.topic === selectedTopic);
@@ -44,7 +29,7 @@ function getAdvice(selectedTopic, question, positionIndex) {
   let bestScore = -1;
   for (const [i, item] of options.entries()) {
     const hits = item.tags.filter(tag => question.includes(tag.normalize('NFKC').toLowerCase())).length;
-    // Topic-filtering happens first; the numerical ranking itself runs in Cerune Wasm.
+    // Filter by topic before scoring with the selected engine.
     const score = engine.rank_fragment(hits, selectedTopic === 'general' ? 0 : 1, i === positionIndex % options.length ? 1 : 0);
     if (score > bestScore) {
       bestScore = score;
@@ -114,7 +99,11 @@ async function init() {
   const response = await fetch(new URL('../data/cards.txt', import.meta.url));
   if (!response.ok) throw new Error('カードデータの読込みに失敗しました');
   ({cards, advice} = parseDeck(await response.text()));
-  engine = await loadCerune();
+  const loaded = await loadEngine();
+  engine = loaded.functions;
+  $('#engine-status').textContent = loaded.problem
+    ? `WebAssembly の${loaded.problem}に失敗したため、JavaScript で抽選・採点します。`
+    : '抽選・採点に Cerune の WebAssembly を使用します。';
   document.querySelectorAll('[data-topic]').forEach(button => button.addEventListener('click', () => {
     topic = button.dataset.topic;
     document.querySelectorAll('[data-topic]').forEach(item => {
@@ -135,9 +124,9 @@ async function init() {
   $('#again').addEventListener('click', showSetup);
   $('#open-library').addEventListener('click', showLibrary);
   $('#close-library').addEventListener('click', showSetup);
+  $('#draw').disabled = false;
+  $('#open-library').disabled = false;
 }
-init().catch(error => {
-  console.error(error);
-  $('#draw').disabled = true;
-  $('#draw').textContent = '読込みに失敗しました。再読み込みしてください。';
+init().catch(() => {
+  $('#engine-status').textContent = 'カードの準備に失敗しました。ページを再読み込みしてください。';
 });
